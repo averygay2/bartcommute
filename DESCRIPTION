@@ -1,9 +1,21 @@
-Package: yourpackagename
-Title: Your Title Here
+Package: bartcommute
+Title: Plan BART commutes to Berkeley
 Version: 0.1.0
 Authors@R: 
-    person("Your", "Name", , "you@berkeley.edu", role = c("aut", "cre"))
-Description: Your one-paragraph description here.
+    person("Avery", "Gay", , "averygay@berkeley.edu", role = c("aut", "cre"))
+Description: Retrieves station information and plans trips using the BART API. 
+    Returns station coordinates, trip times, adult Clipper fares, and transfer
+    countrs for comparing commutes to Downtown Berkeley.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
+Imports: 
+    httr2,
+    lubridate
+Config/roxygen2/version: 8.1.0
+Suggests: 
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Depends: 
+    R (>= 3.5)
+LazyData: true

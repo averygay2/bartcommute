@@ -1,6 +1,6 @@
 ---
-title: yourpackagename
-author: Your Name Here
+title: "bartcommute"
+author: "Avery Gay"
 format: gfm
 output-file: README.md
 knitr:
@@ -44,42 +44,124 @@ on GitHub.
 #| label: setup
 #| include: false
 devtools::load_all()
-# Load the other packages you use here.
 ```
 
 ## Overview
 
-[Your answer here.]
+`bartcommute` uses the BART API to look up stations and plan trips. I built it to find out which stations I could live near and still get to a 9am class at Berkeley, and how much five round trips would cost each week.
 
 ## Installation
 
 ```{r}
 #| eval: false
-# Your code here.
+remotes::install_github("berkeley-stat133/Project5-AveryGay")
 ```
+
+The repository is currently private, so installation requires GitHub access to it. The functions use BART's public API key by default.
 
 ## Usage
 
-[Your answer here.]
+`bart_stations()` returns one row per BART station. `bart_trip()` plans a trip that arrives by a specified time and returns the departure, arrival, fare, and number of transfers. Here's an example from Millbrae to Downtown Berkeley.
 
 ```{r}
 #| eval: false
-# Your code here.
+library(bartcommute)
+head(bart_stations(), 3)
+bart_trip("MLBR")
+```
+
+```
+> head(bart_stations(), 3)
+  abbr                         name          city       county      lat       lon
+1 12TH 12th St./Oakland City Center       Oakland      alameda 37.80377 -122.2715
+2 16TH             16th St./Mission San Francisco sanfrancisco 37.76506 -122.4197
+3 19TH             19th St./Oakland       Oakland      alameda 37.80835 -122.2686
+> bart_trip("MLBR")
+  orig dest              depart              arrive minutes fare transfers
+1 MLBR DBRK 2026-11-18 07:31:00 2026-11-18 08:31:00      60 6.95         0
+
+```
+
+```{r}
+head(bartcommute::commutes, 3)
 ```
 
 ## Analysis
 
-[Your answer here.]
+### Which BART stations could I live near and still make a 9am class at Berkeley, and how much would the commute cost each week?
+
+I used trips scheduled to arrive at Downtown Berkeley by 8:45am on November 18, 2026, to allow 15 minutes to get to class.
 
 ```{r}
-# Your code here.
+#| fig-cap: "Scheduled BART travel time to Downtown Berkeley on November 18, 2026."
+
+commutes <- bartcommute::commutes
+
+commute_map <- sf::st_as_sf(
+  commutes,
+  coords = c("lon", "lat"),
+  crs = 4326
+)
+
+ggplot2::ggplot(commute_map) +
+  ggplot2::geom_sf(ggplot2::aes(color = minutes), size = 2.5) +
+  ggplot2:: scale_color_viridis_c(name = "Minutes") +
+  ggplot2::labs(title = "BART commute times to Downtown Berkeley") +
+  ggplot2::theme_minimal()
 ```
+
+```{r}
+commutes |>
+  dplyr::filter(minutes <=30) |>
+  dplyr::arrange(minutes) |>
+  dplyr::select(Station = name, City = city, Minutes = minutes) |>
+  knitr::kable()
+```
+
+```{r}
+#| fig-cap: "Estimated weekly BART fare by one-way commute time and number of transfers."
+
+weekly_commutes <- commutes |>
+  dplyr::mutate(weekly_cost = fare * 10)
+
+ggplot2::ggplot(
+  weekly_commutes,
+  ggplot2::aes(x = minutes, y = weekly_cost, color = factor(transfers))
+) +
+  ggplot2::geom_point(size = 2.5, alpha = 0.8) +
+  ggplot2::labs(
+    x = "One-way commute time (minutes)",
+    y = "Estimated weekly fare (USD)",
+    color = "Transfers"
+  ) + 
+  ggplot2::theme_minimal()
+```
+
+Longer BART commutes generally cost more, but the two airport stations stand out. The trip from SFO takes 55 minutes and costs an estimated $126 per week, while the trip from Oakland International Airport takes 38 minutes and costs $113.50 per week. Both trips cost more than others with similar travel times because BART charges an airport fare premium at both stations. Weekly costs assume five round trips at the same fare each way.
+
+I'd live near North Berkeley, Ashby, or MacArthur. North Berkeley and Ashby have the shortest rides in my dataset at two minutes each. MacArthur gives me an option in Oakland with a five-minute ride at the same weekly cost. All three are direct trips and cost an estimated $25.50 per week for five round trips. One limitation is that the scheduled trip times only cover station-to-station travel, so my actual commute would also include getting to the station and walking to class.
 
 ## Testing
 
-[Your answer here.]
+I tested that `bart_stations()` returns the expected columns with numeric coordinates and that `bart_trip()` returns one row with the expected columns. I also checked that the trip arrives by the requested time and that the reported duration matches the difference between departure and arrival. For edge cases, I tested a direct trip from Millbrae and a trip with a transfer from Dublin/Pleasanton. For invalid inputs, I tested multiple origins and an unknown station. I also wrote a test for `bart_trip("DBRK")`, which originally returned an HTTP 400 error because Downtown Berkeley was both the origin and the destination. I updated the function to give a clear error before sending that request.
 
 ```{r}
 #| eval: false
-# Your code here.
+devtools::test()
+devtools::check()
+```
+
+```
+> devtools::test()
+Results ══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Duration: 2.3 s
+
+[ FAIL 0 | WARN 0 | SKIP 0 | PASS 12 ]
+
+🌈 Your tests are over the rainbow 🌈
+> devtools::check()
+── R CMD check results ──────────────────────── bartcommute 0.1.0 ────
+Duration: 9.3s
+
+0 errors ✔ | 0 warnings ✔ | 0 notes ✔
 ```
